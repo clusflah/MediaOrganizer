@@ -7,7 +7,7 @@
 
     <!-- usesCleartextTraffic：局域网 WebDAV 通常是 http -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:label="影视整理"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
