@@ -10,6 +10,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -194,11 +195,12 @@ class MusicTest {
 
     @Test fun musicBrainzLive() = runBlocking {
         val mb = MusicBrainzClient()
-        val found = runCatching { mb.searchReleases("OK Computer", "Radiohead") }.getOrNull()
+        val found = try { mb.searchReleases("OK Computer", "Radiohead") } catch (_: IOException) { null }
         assumeTrue("网络不可用，跳过", !found.isNullOrEmpty())
         val g = AlbumGroup("k", "/a", (1..12).map { song("/a/$it.flac").copy(guess = SongGuess("Track", track = it)) }, "OK Computer", "Radiohead", 1997)
-        val m = MusicMatcher(mb, null).match(g)
-        println("MusicBrainz：${m.release?.title} / ${m.release?.artist} / ${m.release?.date} 曲目 ${m.release?.tracks?.size} 分数 ${m.score}")
+        val m = try { MusicMatcher(mb, null).match(g) } catch (_: IOException) { null }
+        assumeTrue("网络限流或不可用，跳过", m != null)
+        println("MusicBrainz：${m!!.release?.title} / ${m.release?.artist} / ${m.release?.date} 曲目 ${m.release?.tracks?.size} 分数 ${m.score}")
         assertEquals("OK Computer", m.release!!.title)
         assertEquals(12, m.release!!.tracks.size)
         assertTrue("${m.score}", m.score >= MusicMatcher.AUTO_ACCEPT)
@@ -207,17 +209,18 @@ class MusicTest {
     }
 
     @Test fun lrclibLive() = runBlocking {
-        val ly = runCatching { LrclibClient().lyrics("Clocks", "Coldplay", "A Rush of Blood to the Head", 307) }.getOrNull()
+        val ly = try { LrclibClient().lyrics("Clocks", "Coldplay", "A Rush of Blood to the Head", 307) } catch (_: IOException) { null }
         assumeTrue("网络不可用，跳过", ly != null)
         println("LRCLIB：${ly!!.synced?.lines()?.take(2)}")
         assertTrue(ly.synced != null || ly.plain != null)
     }
 
     @Test fun itunesLive() = runBlocking {
-        val list = runCatching { ItunesClient(country = "US").searchAlbums("A Rush of Blood to the Head", "Coldplay") }.getOrNull()
+        val list = try { ItunesClient(country = "US").searchAlbums("A Rush of Blood to the Head", "Coldplay") } catch (_: IOException) { null }
         assumeTrue("网络不可用，跳过", !list.isNullOrEmpty())
-        val r = ItunesClient(country = "US").album(list!!.first().id)
-        println("iTunes：${r.title} 曲目 ${r.tracks.size} 封面 ${r.covers}")
+        val r = try { ItunesClient(country = "US").album(list!!.first().id) } catch (_: IOException) { null }
+        assumeTrue("网络限流或不可用，跳过", r != null)
+        println("iTunes：${r!!.title} 曲目 ${r.tracks.size} 封面 ${r.covers}")
         assertTrue(r.tracks.isNotEmpty())
         assertTrue(r.covers.single().contains("1200x1200"))
     }
